@@ -2,7 +2,7 @@
 
 [![Version](https://img.shields.io/github/v/release/VatsalSy/qcc-lsp)](https://github.com/VatsalSy/qcc-lsp/releases)
 [![License](https://img.shields.io/github/license/VatsalSy/qcc-lsp)](LICENSE)
-[![Download VSIX](https://img.shields.io/github/v/release/VatsalSy/qcc-lsp?label=download%20VSIX&color=blue)](https://raw.githubusercontent.com/VatsalSy/qcc-lsp/main/basilisk-lsp.vsix)
+[![GitHub Releases](https://img.shields.io/github/v/release/VatsalSy/qcc-lsp?label=GitHub%20releases&color=blue)](https://github.com/VatsalSy/qcc-lsp/releases)
 [![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/VatsalSy/qcc-lsp/publish-extension.yml?label=publish)](https://github.com/VatsalSy/qcc-lsp/actions)<br>
 [![VS Marketplace Downloads](https://img.shields.io/visual-studio-marketplace/d/vatsalsy.basilisk-lsp?label=VS%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=vatsalsy.basilisk-lsp)
 [![VS Marketplace Rating](https://img.shields.io/visual-studio-marketplace/r/vatsalsy.basilisk-lsp?label=rating)](https://marketplace.visualstudio.com/items?itemName=vatsalsy.basilisk-lsp)<br>
@@ -96,6 +96,11 @@ npm run compile
 
 ### VS Code Extension
 
+**Use version 0.6.5 or later.** The older 0.6.4 extension archive does not include
+the workspace-trust hardening. Do not install archived VSIX files from the
+Git source tree or older releases. If your registry does not yet offer 0.6.5
+or later, use the local-build option below on source at that version.
+
 #### VS Marketplace (recommended)
 
 1. Open VS Code and go to Extensions (Ctrl+Shift+X)
@@ -108,7 +113,14 @@ npm run compile
 2. Search for **Basilisk C Language Support** (publisher: `vatsalsy`)
 3. Install the extension
 
-#### From VSIX (local build)
+#### From VSIX
+
+Download a versioned `basilisk-lsp-*.vsix` with version 0.6.5 or later from
+[GitHub Releases](https://github.com/VatsalSy/qcc-lsp/releases). Release
+assets are packaged from the matching tag; generated VSIX files are not
+tracked in the source tree.
+
+To build a VSIX locally:
 
 ```bash
 npm install
