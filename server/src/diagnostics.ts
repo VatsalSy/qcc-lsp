@@ -244,26 +244,19 @@ export async function runDiagnostics(
       message: 'qcc not found. Set basilisk.qccPath in User or remote settings.'
     }];
   }
-  let tempFile: string | null = null;
+  let tempDir: string | null = null;
   const originalPath = resolveDocumentPath(documentUri);
   const originalDir = path.dirname(originalPath);
   const srcLocalDir = findSrcLocalDir(originalDir);
 
   try {
-    // Create a temporary file with the content
-    const tempRoot = os.tmpdir();
+    // qcc can write intermediates next to its input. Keep the entire run's
+    // scratch space private, not only the source copy.
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'basilisk-qcc-'));
     const fileName = path.basename(originalPath);
-    tempFile = path.join(tempRoot, `basilisk_${Date.now()}_${fileName}`);
-
-    // Ensure the temp file has .c extension for qcc
-    if (!tempFile.endsWith('.c')) {
-      tempFile += '.c';
-    }
-
-    fs.writeFileSync(tempFile, content);
-
-    const tempDir = path.dirname(tempFile);
-    const tempBase = path.basename(tempFile);
+    const tempBase = `basilisk_${fileName}${fileName.endsWith('.c') ? '' : '.c'}`;
+    const tempFile = path.join(tempDir, tempBase);
+    fs.writeFileSync(tempFile, content, { flag: 'wx', mode: 0o600 });
 
     // Build qcc command. Use the basename and run from the temp directory so
     // qcc can generate its intermediate -cpp.c file alongside the input.
@@ -311,7 +304,7 @@ export async function runDiagnostics(
     const parsedDiagnostics = parseGccOutput(allOutput);
 
     // Filter diagnostics to only include those for our file
-    const baseFileName = path.basename(tempFile);
+    const baseFileName = tempBase;
     const originalBaseFileName = path.basename(originalPath);
     for (const parsed of parsedDiagnostics) {
       // Match if the file is our temp file or the original file
@@ -342,12 +335,11 @@ export async function runDiagnostics(
       logger.warn(`qcc diagnostics failed: ${message}`);
     }
   } finally {
-    // Clean up temp file
-    if (tempFile && fs.existsSync(tempFile)) {
+    if (tempDir) {
       try {
-        fs.unlinkSync(tempFile);
-      } catch {
-        // Ignore cleanup errors
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch (error) {
+        logger?.warn(`Could not remove private qcc diagnostic scratch space: ${String(error)}`);
       }
     }
   }
@@ -402,10 +394,26 @@ function runCommand(
     let stdout = '';
     let stderr = '';
 
+    let timedOut = false;
     const timer = setTimeout(() => {
-      process.kill();
-      reject(new Error(`Command timed out after ${timeout}ms`));
+      timedOut = true;
+      if (process.exitCode !== null || process.signalCode !== null) {
+        process.stdout?.destroy();
+        process.stderr?.destroy();
+        reject(new Error(`Command timed out after ${timeout}ms`));
+      } else {
+        process.kill('SIGKILL');
+      }
     }, timeout);
+
+    process.on('exit', () => {
+      if (timedOut) {
+        // A descendant may still hold the pipe descriptors after qcc exits.
+        process.stdout?.destroy();
+        process.stderr?.destroy();
+        reject(new Error(`Command timed out after ${timeout}ms`));
+      }
+    });
 
     process.stdout?.on('data', (data) => {
       stdout += data.toString();
@@ -422,7 +430,8 @@ function runCommand(
 
     process.on('close', (code) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, code });
+      if (timedOut) reject(new Error(`Command timed out after ${timeout}ms`));
+      else resolve({ stdout, stderr, code });
     });
   });
 }
